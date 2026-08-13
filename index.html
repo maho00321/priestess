@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>开幕</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}body{background:#000;overflow:hidden;height:100vh}
+        #introVideo{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:1}
+        .btn-wrapper{position:fixed;bottom:3%;left:50%;transform:translateX(-50%);z-index:10;width:70px;height:70px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+        .diamond-btn{width:50px;height:50px;position:relative;animation:blink 1.6s infinite ease-in-out}
+
+        /* 核心菱形边框 */
+        .diamond-btn::before{
+            content:'';position:absolute;top:50%;left:50%;
+            transform:translate(-50%,-50%) rotate(45deg);
+            width:35px;height:35px;
+            border:3px solid #f1c40f;background:transparent;
+            box-shadow:0 0 12px rgba(241,196,15,0.9);
+        }
+
+        /* 菱形扩散光环 */
+        .diamond-btn::after{
+            content:'';position:absolute;top:50%;left:50%;
+            transform:translate(-50%,-50%) rotate(45deg);
+            width:40px;height:40px;
+            border:2px solid rgba(241,196,15,0.6);
+            background:transparent;
+            animation:diamondSpread 2s infinite ease-out;
+        }
+
+        @keyframes blink{
+            0%,100%{opacity:1;transform:scale(1)}
+            50%{opacity:.4;transform:scale(.92)}
+        }
+        @keyframes diamondSpread{
+            0%{width:40px;height:40px;opacity:0.8}
+            100%{width:120px;height:120px;opacity:0}
+        }
+    </style>
+</head>
+<body>
+    <video id="introVideo" src="start0.mp4" muted playsinline></video>
+    <div class="btn-wrapper" id="goButton"><div class="diamond-btn"></div></div>
+    <script>
+        const v=document.getElementById('introVideo');
+        v.play().catch(()=>document.addEventListener('click',()=>v.play(),{once:true}));
+        v.addEventListener('ended',()=>v.pause());
+        document.getElementById('goButton').onclick=()=>location.href='video.html';
+    </script>
+</body>
+</html>

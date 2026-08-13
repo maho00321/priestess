@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>记忆</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}body{background:#000;overflow:hidden;height:100vh}
+        #mainVideo{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:1}
+        #scanline{position:fixed;top:0;left:0;width:100%;height:100%;z-index:2;pointer-events:none;opacity:.15;background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,255,255,.2) 2px 4px);mix-blend-mode:screen}
+        #videoGlitchContainer{position:fixed;top:0;left:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;mix-blend-mode:screen}
+        #videoGlitchContainer.active{display:block}
+        .rgb-layer{position:absolute;width:100%;height:100%;opacity:.6;animation:rgbShift .15s infinite linear}
+        .rgb-layer.red{background:#f00}.rgb-layer.green{background:#0f0}.rgb-layer.blue{background:#00f}
+        @keyframes rgbShift{0%,100%{transform:translate(-5px,2px)}25%{transform:translate(5px,-3px)}50%{transform:translate(-3px,-5px)}75%{transform:translate(4px,6px)}}
+        .noise-layer{position:absolute;width:100%;height:100%;background:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.8"/></svg>');opacity:.5;animation:noiseShift .1s infinite}
+        @keyframes noiseShift{0%{transform:translate(0)}50%{transform:translate(-3%,3%)}100%{transform:translate(3%,-3%)}}
+        .tear-line{position:absolute;left:0;width:100%;height:2px;background:#fff;opacity:.8;animation:tearMove .2s infinite linear}
+        @keyframes tearMove{from{transform:translateX(-20%)}to{transform:translateX(20%)}}
+        #darkOverlay{position:fixed;top:0;left:0;width:100%;height:100%;z-index:4;background:#000;opacity:0;transition:opacity 1.5s;pointer-events:none}
+        #darkOverlay.active{opacity:.5}
+        .subtitle{position:fixed;bottom:8%;left:50%;transform:translateX(-50%);font-size:clamp(1.5rem,4vw,2.5rem);color:#fff;font-weight:bold;text-shadow:0 0 10px #000,0 0 20px #fff5;text-align:center;pointer-events:none;white-space:nowrap;z-index:6;opacity:0}
+        .subtitle.show{opacity:1;animation:subtitleAppear 0.8s cubic-bezier(.34,1.56,.64,1) forwards}
+        @keyframes subtitleAppear{from{transform:translateX(-50%) scale(.3);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+        .char{display:inline-block;position:relative}
+        .char-blink{animation:charBlink .3s 3}
+        @keyframes charBlink{50%{opacity:0}}
+        .char-vanish{animation:charVanish .6s forwards;animation-delay:.2s}
+        @keyframes charVanish{to{opacity:0}}
+        .char-flicker{animation:charFlicker 1s steps(1) infinite}
+        @keyframes charFlicker{0%,100%{opacity:1}20%,55%,85%{opacity:0}35%,70%{opacity:1}}
+        .char-shift{animation:charShift .4s 2}
+        @keyframes charShift{30%{transform:translate(-3px,1px);filter:blur(1px)}70%{transform:translate(3px,-1px);filter:blur(1px)}}
+        .char-blood{animation:charBlood .8s infinite;color:#b30000;text-shadow:0 0 3px #b30000,0 0 6px #600000}
+        @keyframes charBlood{0%,100%{opacity:1}20%,60%{opacity:.6}40%,80%{opacity:1}}
+        .char-crack{animation:charCrack .5s steps(2) infinite;text-shadow:0 0 3px #b30000,0 0 6px #600000}
+        @keyframes charCrack{25%,75%{transform:skewX(±8deg);opacity:.8}}
+        .char-fall{animation:charFall .8s forwards;animation-delay:.1s}
+        @keyframes charFall{to{opacity:0;transform:translateY(50px) rotate(15deg)}}
+        .char-tear{animation:charTear .7s forwards;animation-delay:.1s}
+        @keyframes charTear{50%{clip-path:polygon(0 0,40% 0,60% 100%,0 100%)}100%{opacity:0;clip-path:polygon(0 0,0 0,100% 100%,0 100%)}}
+        .char-replace{animation:replaceGlitch .3s}
+        @keyframes replaceGlitch{50%{transform:translate(2px,-1px);opacity:.5;filter:blur(2px)}}
+        .char-dissolve-in{animation:dissolveInChar .8s forwards}
+        @keyframes dissolveInChar{from{opacity:0;filter:blur(8px);transform:scale(1.1)}to{opacity:1;filter:blur(0);transform:scale(1)}}
+        .blood-tear{display:inline-block;width:2px;height:1em;background:#8b0000;box-shadow:0 0 8px #f00;margin:0 2px;animation:bloodDrip .5s infinite;vertical-align:middle}
+        @keyframes bloodDrip{50%{transform:scaleY(1.3);opacity:1}}
+        .ocean-bubble{animation:oceanBoil .6s infinite}
+        .ocean-bubble::before,.ocean-bubble::after{content:'';position:absolute;bottom:100%;width:6px;height:6px;border-radius:50%;background:#fff9;animation:bubbleUp 1.2s infinite}
+        .ocean-bubble::before{left:30%;animation-delay:.4s}
+        .ocean-bubble::after{left:70%;animation-delay:.8s}
+        @keyframes oceanBoil{50%{transform:translateY(-4px)}}
+        @keyframes bubbleUp{from{transform:translate(-50%,0) scale(.5);opacity:.8}to{transform:translate(-50%,-30px) scale(1.5);opacity:0}}
+        .vanish-up{animation:vanishUp 1.5s forwards}
+        @keyframes vanishUp{to{opacity:0;transform:translateY(-30px)}}
+        .vanish-down{animation:vanishDown 1.5s forwards}
+        @keyframes vanishDown{to{opacity:0;transform:translateY(30px)}}
+        .vanish-swallow{animation:vanishSwallow 1.5s forwards;color:#b30000;text-shadow:0 0 5px #b30000}
+        @keyframes vanishSwallow{to{opacity:0;transform:scale(0);filter:blur(5px)}}
+        /* 大字：实心红色填充 */
+        .text{position:fixed;top:50%;left:50%;font-size:clamp(4.5rem,12vw,7rem);font-weight:bold;z-index:10;opacity:0;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%);color:#b30000;text-shadow:0 0 10px #b30000,0 0 20px #600000}
+        .text.show{opacity:1}
+        .text .char{display:inline-block;color:#b30000;opacity:0;animation:dissolveIn 1.2s forwards}
+        @keyframes dissolveIn{from{opacity:0;filter:blur(12px);transform:scale(1.05)}to{opacity:1;filter:blur(0);transform:scale(1)}}
+        .blood-drop{position:absolute;width:3px;height:8px;background:#b30000;border-radius:0 0 50% 50%;box-shadow:0 0 5px #b30000;animation:bloodFall 2s infinite;pointer-events:none}
+        @keyframes bloodFall{from{transform:translateY(0);opacity:1}to{transform:translateY(80px);opacity:0}}
+        .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:20;opacity:0;pointer-events:none;transition:opacity .5s}
+        .modal-overlay.show{opacity:1;pointer-events:auto}
+        .modal-box{position:relative;background:linear-gradient(145deg,#1a0000,#0a0000);border:2px solid #b30000;padding:30px 40px;max-width:80vw;color:#ffcccc;font-size:1.3rem;line-height:1.8;text-align:center;box-shadow:0 0 40px rgba(179,0,0,.6),inset 0 0 20px rgba(179,0,0,.3);animation:modalIn .6s,modalBreath 3s infinite;text-shadow:0 0 10px #f0f,0 0 20px #b30000}
+        @keyframes modalIn{from{transform:scale(.5);opacity:0;filter:blur(5px)}to{transform:scale(1);opacity:1;filter:blur(0)}}
+        @keyframes modalBreath{50%{transform:scale(1.02)}}
+        .modal-box::before{content:"我 始终注视着你";display:block;font-size:.9rem;color:#f0f;letter-spacing:2px;margin-bottom:15px;animation:blinkText 1.2s infinite}
+        .modal-text{position:relative;z-index:1;animation:ghostFloat 2s infinite}
+        @keyframes ghostFloat{50%{transform:translateY(-5px)}}
+        .modal-text span{display:block;margin-top:5px;font-size:1rem;color:#f0f;text-shadow:0 0 15px #f0f;animation:blinkText 1.8s infinite}
+        .choice-container{display:flex;gap:15px;justify-content:center;flex-wrap:wrap;margin-top:20px;min-height:80px}
+        .choice-btn{background:transparent;border:2px solid #b30000;color:#ffcccc;padding:10px 25px;cursor:pointer;font-size:1.1rem;text-shadow:0 0 10px #f00;box-shadow:0 0 15px #b3000080;transition:background .2s,box-shadow .2s,left .2s,top .2s}
+        .choice-btn:hover{background:rgba(179,0,0,.2);box-shadow:0 0 30px #f00}
+        .choice-btn.shake{animation:btnShake .5s 3}
+        @keyframes btnShake{25%{transform:translate(-5px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-2px)}}
+        .close-btn{position:absolute;top:10px;right:10px;width:30px;height:30px;cursor:pointer;background:none;border:none;z-index:2}
+        .close-btn::before,.close-btn::after{content:'';position:absolute;width:20px;height:2px;background:#b30000;box-shadow:0 0 8px #b30000}
+        .close-btn::before{transform:rotate(45deg)}.close-btn::after{transform:rotate(-45deg)}
+        #glitchOverlay{position:fixed;top:0;left:0;width:100%;height:100%;z-index:30;display:none;background:repeating-linear-gradient(0deg,#f00 0 2px,#0f0 2px 4px,#00f 4px 6px,#000 6px 8px);mix-blend-mode:screen;animation:glitch .12s infinite}
+        @keyframes glitch{25%{transform:translate(-8px,4px)}50%{transform:translate(8px,-4px)}}
+        #glitchNoise{position:fixed;top:0;left:0;width:100%;height:100%;z-index:31;display:none;background:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.5"/></svg>');opacity:.3;animation:noiseShift .2s infinite}
+        #chaosContainer{position:fixed;top:0;left:0;width:100%;height:100%;z-index:40;pointer-events:none}
+        .chaos-popup{position:absolute;background:rgba(0,0,0,.85);border:2px solid #0ff;color:#fff;font-weight:bold;padding:10px 20px;box-shadow:0 0 20px #0ff;animation:chaosIn .4s forwards;white-space:nowrap;text-shadow:0 0 10px #0ff}
+        @keyframes chaosIn{from{transform:scale(0) rotate(0);opacity:0}to{transform:scale(1) rotate(var(--rot));opacity:.95}}
+        #chaosGlitchContainer{position:fixed;top:0;left:0;width:100%;height:100%;z-index:35;pointer-events:none;display:none;overflow:hidden;background:#000}
+        .chaos-pixel{position:absolute;mix-blend-mode:screen;animation:pixelFlicker .05s infinite}
+        @keyframes pixelFlicker{50%{opacity:0.8}}
+        .chaos-tear-line{position:absolute;background:#fff;height:1px;mix-blend-mode:screen;animation:tearFlash .1s infinite}
+        @keyframes tearFlash{50%{opacity:1}}
+        .chaos-blood{position:absolute;width:3px;height:10px;background:#b30000;border-radius:0 0 50% 50%;box-shadow:0 0 3px #b30000;animation:chaosBloodFall .8s infinite}
+        @keyframes chaosBloodFall{from{transform:translateY(-20px);opacity:1}to{transform:translateY(100vh);opacity:0}}
+        .chaos-shake{animation:shakeScreen .1s infinite}
+        @keyframes shakeScreen{25%{transform:translate(-5px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-2px)}}
+        .chaos-scanline{position:absolute;left:0;width:100%;height:2px;background:rgba(255,255,255,0.5);mix-blend-mode:screen;animation:scanMoveLine .5s infinite}
+        @keyframes scanMoveLine{from{top:-2px}to{top:100%}}
+        .clone-modal{position:fixed;pointer-events:none;opacity:0.7;z-index:50}
+        .exit-fade{animation:exitFade .5s forwards}
+        @keyframes exitFade{to{opacity:0}}
+        .exit-up{animation:exitUp .5s forwards}
+        @keyframes exitUp{to{opacity:0;transform:translateY(-20px)}}
+        .exit-down{animation:exitDown .5s forwards}
+        @keyframes exitDown{to{opacity:0;transform:translateY(20px)}}
+        .exit-tear{animation:exitTear .5s forwards}
+        @keyframes exitTear{to{opacity:0;clip-path:polygon(0 0,100% 100%,0 100%)}}
+        .exit-dissolve{animation:exitDissolve .5s forwards}
+        @keyframes exitDissolve{to{opacity:0;filter:blur(8px)}}
+        /* 特殊词退场方向 */
+        .exit-special-up{animation:exitSpecialUp .5s forwards}
+        @keyframes exitSpecialUp{to{opacity:0;transform:translateY(-30px)}}
+        .exit-special-down{animation:exitSpecialDown .5s forwards}
+        @keyframes exitSpecialDown{to{opacity:0;transform:translateY(30px)}}
+        .exit-special-swallow{animation:exitSpecialSwallow .5s forwards}
+        @keyframes exitSpecialSwallow{to{opacity:0;transform:scale(0);filter:blur(5px)}}
+    </style>
+</head>
+<body>
+    <video id="mainVideo" playsinline></video>
+    <div id="scanline"></div>
+    <div id="videoGlitchContainer"><div class="rgb-layer red"></div><div class="rgb-layer green"></div><div class="rgb-layer blue"></div><div class="noise-layer"></div></div>
+    <div id="darkOverlay"></div>
+    <div id="subtitle" class="subtitle"></div>
+    <div class="text" id="popText"></div>
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-box" id="modalBox">
+            <button class="close-btn" id="closeBtn"></button>
+            <div class="modal-text" id="modalText">博士…… 不要忘记我……<br>我会一直在你身边……<br>永远…… 永远……<br><span>我 始终注视着你</span></div>
+            <div class="choice-container" id="choiceContainer">
+                <button class="choice-btn" id="choiceAgree">我答应你</button>
+                <button class="choice-btn" id="choiceDisagree">我拒绝你</button>
+            </div>
+        </div>
+    </div>
+    <div id="glitchOverlay"></div>
+    <div id="glitchNoise"></div>
+    <div id="chaosGlitchContainer"></div>
+    <div id="chaosContainer"></div>
+
+    <script>
+        const $=id=>document.getElementById(id);
+        const v=$('mainVideo'),sub=$('subtitle'),popText=$('popText'),modal=$('modalOverlay'),modalBox=$('modalBox'),
+              modalText=$('modalText'),choiceContainer=$('choiceContainer'),closeBtn=$('closeBtn'),
+              vgc=$('videoGlitchContainer'),dark=$('darkOverlay'),go=$('glitchOverlay'),
+              gn=$('glitchNoise'),cc=$('chaosContainer'),chaosGlitch=$('chaosGlitchContainer');
+
+        const subtitles=[
+            {start:0.9,end:2.4,text:"博士"},{start:2.6,end:4.1,text:"我相信我们的联系"},
+            {start:4.5,end:5.8,text:"会超越时间"},{start:6.2,end:7.2,text:"还有空间"},
+            {start:8.2,end:9.4,text:"就算海洋沸腾"},{start:9.8,end:11.2,text:"大气也不复存在"},
+            {start:11.5,end:13.9,text:"卫星接连坠入重力的漩涡里"},{start:14.2,end:15.2,text:"膨胀的太阳"},
+            {start:15.3,end:17.3,text:"无情的吞噬掉他的孩子"},{start:17.8,end:19.8,text:"直至万籁俱寂的时候"},
+            {start:20.3,end:22.2,text:"我们也一样能再见"},{start:23.0,end:24.2,text:"在那个用黑暗"},
+            {start:24.3,end:27.0,text:"与星点光芒装饰过的文明尽头"},{start:27.5,end:29.2,text:"我们一样会再见面"},
+            {start:29.8,end:31.0,text:"无论发生什么"},{start:31.6,end:32.8,text:"我都会等到那天"},
+            {start:33.6,end:34.6,text:"所以"},{start:35,end:36.2,text:"你也要等我"},
+            {start:36.9,end:38.0,text:"我不准你"},{start:38.2,end:40,text:"忘记我"}
+        ];
+        const glitchCls=['char-blink','char-vanish','char-flicker','char-shift','char-blood','char-crack','char-fall','char-tear'];
+        const tearProb=0.075;
+        let state='init',cur='',volume=1,darkActive=false,doctorTimer=null,escapeHandler=null,closeBtnClicks=0,replicateInterval=null,autoChaosTimer=null,pendingText=null,isExiting=false,timer=null;
+
+        const rand=n=>Math.floor(Math.random()*n);
+
+        function applyGlitch(el){
+            if(Math.random()<0.8){
+                el.classList.add(Math.random()<tearProb?'char-tear':glitchCls[rand(7)]);
+            }
+        }
+
+        function attachEscapeEffect(btn,refBtn){
+            if(escapeHandler)document.removeEventListener('mousemove',escapeHandler);
+            const r=refBtn?refBtn.getBoundingClientRect():btn.getBoundingClientRect();
+            btn.style.position='fixed';btn.style.left=(r.right+20)+'px';btn.style.top=r.top+'px';btn.style.zIndex='1000';btn.style.transition='left .15s,top .15s';btn.style.margin='0';
+            let last=0;
+            escapeHandler=e=>{
+                const now=Date.now();if(now-last<40)return;last=now;
+                const b=btn.getBoundingClientRect(),nx=Math.max(b.left,Math.min(e.clientX,b.right)),ny=Math.max(b.top,Math.min(e.clientY,b.bottom));
+                const dist=Math.hypot(e.clientX-nx,e.clientY-ny);
+                if(dist<30){
+                    const a=Math.atan2(e.clientY-(b.top+b.height/2),e.clientX-(b.left+b.width/2)),m=100+Math.random()*100;
+                    btn.style.left=Math.max(10,Math.min(innerWidth-b.width-10,parseFloat(btn.style.left)+Math.cos(a)*m))+'px';
+                    btn.style.top=Math.max(10,Math.min(innerHeight-b.height-10,parseFloat(btn.style.top)+Math.sin(a)*m))+'px';
+                }
+            };
+            document.addEventListener('mousemove',escapeHandler);
+        }
+
+        function setModal(html,buttons){modalText.innerHTML=html;choiceContainer.innerHTML=buttons;}
+
+        function showInitialModal(){
+            setModal('博士…… 不要忘记我……<br>我会一直在你身边……<br>永远…… 永远……<br><span>我 始终注视着你</span>',
+                '<button class="choice-btn" id="choiceAgree">我答应你</button><button class="choice-btn" id="choiceDisagree">我拒绝你</button>');
+            const agree=$('choiceAgree'),disagree=$('choiceDisagree');
+            attachEscapeEffect(disagree,agree);
+            agree.onclick=()=>{ if(escapeHandler)document.removeEventListener('mousemove',escapeHandler); showAgreeModal(); };
+            disagree.onclick=()=>{ if(escapeHandler)document.removeEventListener('mousemove',escapeHandler); modal.classList.remove('show'); triggerSimpleChaos(); };
+            modal.classList.add('show');
+        }
+        function showAgreeModal(){
+            setModal('你答应了我……<br>永远属于我……<br>我们不会再分开……<br><span>约定好了哦</span>',
+                '<button class="choice-btn" id="confirmAgree">永远在一起</button>');
+            $('confirmAgree').onclick=()=>{ modal.classList.remove('show'); triggerSimpleChaos(); };
+        }
+
+        function startReplicate(){
+            if(replicateInterval)clearInterval(replicateInterval);
+            let count=0;
+            replicateInterval=setInterval(()=>{
+                for(let i=0;i<3+rand(6)&&count<325;i++){
+                    const clone=modalBox.cloneNode(true);
+                    clone.classList.add('clone-modal');
+                    clone.style.left=Math.random()*(innerWidth-200)+'px';
+                    clone.style.top=Math.random()*(innerHeight-150)+'px';
+                    clone.style.transform=`scale(${0.3+Math.random()*0.7}) rotate(${Math.random()*20-10}deg)`;
+                    clone.style.animation='none';
+                    document.body.appendChild(clone);
+                    count++;
+                }
+                if(count>=325){clearInterval(replicateInterval);replicateInterval=null;}
+            },200);
+            if(autoChaosTimer)clearTimeout(autoChaosTimer);
+            autoChaosTimer=setTimeout(triggerFullChaos,20000);
+        }
+
+        closeBtn.onclick=()=>{
+            closeBtnClicks++;
+            modalBox.classList.add('haunted');
+            triggerVideoGlitch();
+            const a=$('choiceAgree'),d=$('choiceDisagree');
+            if(a)a.classList.add('shake');
+            if(d)d.classList.add('shake');
+            if(d)attachEscapeEffect(d,a);
+            if(closeBtnClicks===2){document.body.style.backgroundColor='#400000';setTimeout(()=>document.body.style.backgroundColor='#000',200);setTimeout(triggerVideoGlitch,100);}
+            if(closeBtnClicks>=3)startReplicate();
+        };
+
+        function triggerVideoGlitch(){
+            vgc.querySelectorAll('.tear-line').forEach(e=>e.remove());
+            for(let i=0;i<3+rand(4);i++){
+                const l=document.createElement('div');l.className='tear-line';
+                l.style.top=Math.random()*100+'%';l.style.height=(1+rand(3))+'px';
+                l.style.background=Math.random()>.5?'#fff':'#f00';vgc.appendChild(l);
+            }
+            vgc.classList.add('active');setTimeout(()=>vgc.classList.remove('active'),300);
+        }
+
+        function showChaosGlitch(){
+            chaosGlitch.innerHTML='';chaosGlitch.style.display='block';chaosGlitch.classList.add('chaos-shake');
+            for(let i=0;i<200;i++){
+                const dot=document.createElement('div');dot.className='chaos-pixel';
+                const s=1+Math.random()*3;dot.style.width=s+'px';dot.style.height=s+'px';
+                dot.style.left=Math.random()*100+'%';dot.style.top=Math.random()*100+'%';
+                dot.style.background=`hsl(${Math.random()*360},100%,60%)`;
+                dot.style.animationDuration=(0.02+Math.random()*0.1)+'s';
+                chaosGlitch.appendChild(dot);
+            }
+            for(let i=0;i<100;i++){
+                const t=document.createElement('div');t.className='chaos-tear-line';
+                t.style.top=Math.random()*100+'%';t.style.left=Math.random()*100+'%';
+                t.style.width=(10+Math.random()*80)+'px';t.style.transform=`rotate(${Math.random()*40-20}deg)`;
+                chaosGlitch.appendChild(t);
+            }
+            for(let i=0;i<30;i++){
+                const b=document.createElement('div');b.className='chaos-blood';
+                b.style.left=Math.random()*100+'%';b.style.animationDelay=Math.random()*2+'s';
+                chaosGlitch.appendChild(b);
+            }
+            const scan=document.createElement('div');scan.className='chaos-scanline';chaosGlitch.appendChild(scan);
+        }
+
+        function buildSubtitle(text){
+            sub.innerHTML='';
+            if(doctorTimer){clearTimeout(doctorTimer);doctorTimer=null;}
+            if(text==="博士"){
+                const span=document.createElement('span');span.className='char';span.textContent='博士';sub.appendChild(span);
+                doctorTimer=setTimeout(()=>{
+                    if(cur!=="博士")return;
+                    span.classList.add('char-replace');
+                    setTimeout(()=>{span.textContent='预言家';span.classList.remove('char-replace');span.classList.add('char-dissolve-in');},200);
+                },250);
+                return;
+            }
+            if(text.includes("联系")){
+                const idx=text.indexOf("联系");
+                const l=document.createElement('span');l.className='char';l.textContent=text.slice(0,idx);
+                const tear=document.createElement('span');tear.className='blood-tear';
+                const r=document.createElement('span');r.className='char';r.textContent='联系'+text.slice(idx+2);
+                sub.append(l,tear,r);applyGlitch(r);return;
+            }
+            if(text.includes("海洋")){
+                const idx=text.indexOf("海洋");
+                const l=document.createElement('span');l.className='char';l.textContent=text.slice(0,idx);
+                const o=document.createElement('span');o.className='char ocean-bubble';o.textContent='海洋';
+                const r=document.createElement('span');r.className='char';r.textContent=text.slice(idx+2);
+                sub.append(l,o,r);return;
+            }
+            for(const w of ["大气","卫星","孩子"]){
+                if(text.includes(w)){
+                    let rem=text;
+                    for(const word of ["大气","卫星","孩子"]){
+                        if(rem.includes(word)){
+                            const i=rem.indexOf(word);
+                            if(i>0){const s=document.createElement('span');s.className='char';s.textContent=rem.slice(0,i);sub.appendChild(s);}
+                            const v=document.createElement('span');v.textContent=word;
+                            if(word==="大气"){
+                                v.className='vanish-up word-up'; // 标识类用于退场方向
+                            } else if(word==="卫星"){
+                                v.className='vanish-down word-down';
+                            } else {
+                                v.className='vanish-swallow word-swallow';
+                            }
+                            sub.appendChild(v);rem=rem.slice(i+word.length);
+                        }
+                    }
+                    if(rem){const s=document.createElement('span');s.className='char';s.textContent=rem;sub.appendChild(s);}
+                    return;
+                }
+            }
+            const chars=text.split(''),idxs=[...Array(chars.length).keys()].filter(i=>chars[i]!==' ');
+            const glitchIdx=new Set();
+            if(Math.random()<0.8&&idxs.length){
+                const cnt=Math.min(1+rand(2),idxs.length);
+                for(let i=0;i<cnt;i++)glitchIdx.add(idxs.splice(rand(idxs.length),1)[0]);
+            }
+            chars.forEach((c,i)=>{
+                const s=document.createElement('span');s.className='char';s.textContent=c;
+                if(glitchIdx.has(i))applyGlitch(s);
+                sub.appendChild(s);
+            });
+        }
+
+        function showSubtitleInternal(text){
+            if(timer)clearTimeout(timer);
+            sub.classList.remove('show');
+            timer=setTimeout(()=>{
+                buildSubtitle(text);sub.classList.add('show');
+                if(text.includes("万籁俱寂")){volume=v.volume;v.volume=0;}
+                else if(cur.includes("万籁俱寂"))v.volume=volume;
+            },400);
+        }
+
+        function showSubtitle(text){
+            if(isExiting){pendingText=text;return;}
+            if(sub.classList.contains('show')||sub.innerHTML!==''){
+                isExiting=true;
+                exitSubtitle(()=>{isExiting=false;sub.innerHTML='';sub.classList.remove('show');
+                    if(pendingText){const next=pendingText;pendingText=null;showSubtitle(next);}});
+                pendingText=text;return;
+            }
+            showSubtitleInternal(text);
+        }
+
+        function exitSubtitle(cb){
+            const chars=sub.querySelectorAll('.char');
+            if(!chars.length){cb();return;}
+            chars.forEach(ch=>{
+                // 特殊词退场方向
+                if(ch.classList.contains('word-up')){
+                    ch.classList.add('exit-special-up');
+                } else if(ch.classList.contains('word-down')){
+                    ch.classList.add('exit-special-down');
+                } else if(ch.classList.contains('word-swallow')){
+                    ch.classList.add('exit-special-swallow');
+                } else {
+                    const exits=['exit-fade','exit-up','exit-down','exit-tear','exit-dissolve'];
+                    ch.classList.add(exits[rand(exits.length)]);
+                }
+            });
+            setTimeout(cb,600);
+        }
+
+        function hideSubtitle(){
+            if(timer)clearTimeout(timer);
+            if(sub.classList.contains('show')||sub.innerHTML!==''){
+                isExiting=true;
+                exitSubtitle(()=>{isExiting=false;sub.innerHTML='';sub.classList.remove('show');
+                    if(pendingText){const next=pendingText;pendingText=null;showSubtitleInternal(next);}});
+            }else{sub.innerHTML='';sub.classList.remove('show');}
+        }
+
+        function updateDark(){
+            const t=v.currentTime;
+            dark.classList.toggle('active',t>=23.0&&t<=27.0);
+            darkActive=t>=23.0&&t<=27.0;
+        }
+
+        v.addEventListener('timeupdate',()=>{
+            updateDark();
+            if(state!=='playing0')return;
+            const item=subtitles.find(s=>v.currentTime>=s.start&&v.currentTime<=s.end);
+            if(item&&item.text!==cur){
+                const old=cur;cur=item.text;
+                if(old)hideSubtitle();
+                showSubtitle(item.text);
+            }else if(!item&&cur){cur='';hideSubtitle();v.volume=volume;}
+        });
+
+        function play(src,m=false){v.src=src;v.muted=m;return v.play();}
+        function start(){play('0.mp4',false).then(()=>state='playing0').catch(()=>play('0.mp4',true).then(()=>{state='playing0';document.addEventListener('click',()=>v.muted=false,{once:true})}));}
+
+        function showPopText(){
+            popText.innerHTML='';
+            [...'不准你忘记我'].forEach((char,i)=>{
+                const span=document.createElement('span');span.className='char';span.textContent=char;
+                span.style.animationDelay=(i*0.15)+'s';popText.appendChild(span);
+            });
+            for(let i=0;i<5;i++){
+                const drop=document.createElement('div');drop.className='blood-drop';
+                drop.style.left=(20+Math.random()*60)+'%';drop.style.top='80%';drop.style.animationDelay=(Math.random()*2)+'s';
+                popText.appendChild(drop);
+            }
+            popText.classList.add('show');
+        }
+
+        function clearAll(){
+            document.querySelectorAll('.clone-modal').forEach(el=>el.remove());
+            if(replicateInterval){clearInterval(replicateInterval);replicateInterval=null;}
+            if(autoChaosTimer){clearTimeout(autoChaosTimer);autoChaosTimer=null;}
+            if(escapeHandler){document.removeEventListener('mousemove',escapeHandler);escapeHandler=null;}
+            go.style.display='none';gn.style.display='none';
+            chaosGlitch.style.display='none';chaosGlitch.innerHTML='';chaosGlitch.classList.remove('chaos-shake');
+            cc.innerHTML='';
+            vgc.querySelectorAll('.tear-line').forEach(e=>e.remove());vgc.classList.remove('active');
+            sub.innerHTML='';sub.classList.remove('show');
+            popText.innerHTML='';popText.classList.remove('show');
+            dark.classList.remove('active');darkActive=false;
+            document.body.style.backgroundColor='#000';
+            modal.classList.remove('show');
+        }
+
+        function triggerSimpleChaos(){
+            modal.classList.remove('show');
+            if(autoChaosTimer){clearTimeout(autoChaosTimer);autoChaosTimer=null;}
+            if(replicateInterval){clearInterval(replicateInterval);replicateInterval=null;}
+            clearReplicates();
+            const texts=["不准忘记我","不要丢下我","我一直都在","你逃不掉的","永远陪着我","记住我...","我 不会离开","回到我身边"];
+            let cnt=0;
+            const interval=setInterval(()=>{
+                if(cnt++>=60){
+                    clearInterval(interval);
+                    setTimeout(()=>{
+                        clearAll();
+                        play('Eclipse.mp4',false).then(()=>state='playingEclipse').catch(()=>play('Eclipse.mp4',true).then(()=>state='playingEclipse'));
+                    },2500);
+                    return;
+                }
+                const p=document.createElement('div');p.className='chaos-popup';p.textContent=texts[rand(texts.length)];
+                p.style.left=Math.random()*(innerWidth-180)+'px';p.style.top=Math.random()*(innerHeight-60)+'px';
+                p.style.setProperty('--rot',(Math.random()*40-20)+'deg');p.style.fontSize=(0.7+Math.random()*1.5)+'rem';
+                cc.appendChild(p);
+            },25);
+        }
+
+        function triggerFullChaos(){
+            modal.classList.remove('show');
+            if(autoChaosTimer){clearTimeout(autoChaosTimer);autoChaosTimer=null;}
+            if(replicateInterval){clearInterval(replicateInterval);replicateInterval=null;}
+            clearReplicates();
+            go.style.display='block';gn.style.display='block';
+            showChaosGlitch();
+            const texts=["不准忘记我","不要丢下我","我一直都在","你逃不掉的","永远陪着我","记住我...","我 不会离开","回到我身边"];
+            let cnt=0;
+            const interval=setInterval(()=>{
+                if(cnt++>=60){
+                    clearInterval(interval);
+                    setTimeout(()=>{
+                        clearAll();
+                        play('Eclipse.mp4',false).then(()=>state='playingEclipse').catch(()=>play('Eclipse.mp4',true).then(()=>state='playingEclipse'));
+                    },2500);
+                    return;
+                }
+                const p=document.createElement('div');p.className='chaos-popup';p.textContent=texts[rand(texts.length)];
+                p.style.left=Math.random()*(innerWidth-180)+'px';p.style.top=Math.random()*(innerHeight-60)+'px';
+                p.style.setProperty('--rot',(Math.random()*40-20)+'deg');p.style.fontSize=(0.7+Math.random()*1.5)+'rem';
+                cc.appendChild(p);
+            },25);
+        }
+
+        function clearReplicates(){
+            document.querySelectorAll('.clone-modal').forEach(el=>el.remove());
+        }
+
+        v.onended=()=>{
+            if(state==='playing0'){
+                state='textShown';cur='';hideSubtitle();v.volume=volume;
+                dark.classList.remove('active');darkActive=false;
+                showPopText();
+                setTimeout(showInitialModal,2000);
+            }else if(state==='playingEclipse'){v.currentTime=0;v.play();}
+        };
+
+        start();
+    </script>
+</body>
+</html>
